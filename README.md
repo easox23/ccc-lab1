@@ -1,15 +1,15 @@
 # Lab 1: Introduction to AWS and Infrastructure as Code
 
-
 ## 1. Overview and Objectives
 
 This lab introduces you to fundamental AWS concepts and infrastructure-as-code practices. You will build a Virtual Private Cloud (VPC) with a public subnet, launch an EC2 instance, configure a web server inside the EC2, establish a VPC peering connection and monitor your infrastructure using CloudWatch. Finally, you'll recreate your infrastructure using Terraform to learn infrastructure-as-code principles.
 
 **Team Structure:**
 - Work in teams of 2
-- You will need to find a partner team for part 6b (VPC Peering)
+- You will need to find a partner team for Section 3.2 (VPC Peering)
 
 **Learning Objectives:**
+- Gain hands-on understanding of AWS
 - Understand VPC networking fundamentals (subnets, internet gateways, route tables)
 - Launch and configure EC2 instances
 - Configure security groups for network access control
@@ -22,33 +22,27 @@ This lab introduces you to fundamental AWS concepts and infrastructure-as-code p
 Before starting this lab, ensure you have the following installed and configured:
 
 - **AWS Academy Learner Lab access**: Accept the invitation to AWS Academy and read `Academy Learner Lab Student Guide` (pages 3-7) and watch the video `Demo - How to Access Learner Lab`
-- **GitHub Account with SSH Authentication**
 - **WSL (Windows only)**: If you're on Windows, install Windows Subsystem for Linux (WSL) and use a Linux distribution (Ubuntu recommended)
 - **Git**: Install Git and configure it with your name and email
-- **Docker Desktop**
+- **GitHub Account**: Set up SSH authentication to be able to clone and push changes
+- **Docker Desktop**: Install Docker Desktop for container support
 - **Terraform**: Install Terraform (version 1.14 or later)
 - **Visual Studio Code**: Install VS Code with recommended extensions:
   - Git Graph
+  - Dev Containers
+  - Python
 
 ## 3. Introduction
 
 This lab is divided into two main parts:
 
-**Part 1: Manual Configuration**
-You will manually configure AWS resources through the AWS Console to understand the underlying concepts:
-1. VPCs in AWS
-2. EC2 instance and public connectivity
-3. Nginx web servers
-4. VPC peering and private connectivity
-5. Monitoring of Cloud resources
+**Part 1: Manual Configuration**: You will manually configure AWS resources through the AWS Console to understand the underlying concepts.
 
-**Part 2: Infrastructure as Code**
-You will recreate your infrastructure from the previous steps using Terraform.
+**Part 2: Infrastructure as Code**: You will recreate your infrastructure from the previous steps using Terraform.
 
 The architecture diagram below shows the final network and instance layout used in this lab:
 
 ![Final Architecture](img/final-architecture.png)
-
 
 ## 4. Accessing Your AWS Account
 
@@ -60,12 +54,16 @@ To access your AWS environment:
 2. Click **Start Lab** to initialize your AWS session (the indicator will turn green when ready).
 3. Click **AWS** to open the AWS Management Console in a new tab.
 
+Make sure to keep an eye on remaining budget ($50), and avoid pressing the `Reset` button as you will lose all progress!
 
 ## Part 1: Manual Configuration
 
-### 1. Configuring your VPC
+### 1. Configuring Your VPC
+
+A Virtual Private Cloud (VPC) is your own isolated network within AWS. Think of it as your private data center in the cloud where you control the IP address ranges, subnets, and connectivity rules. Every resource you launch (like EC2 instances) must live inside a VPC, making it the foundation of your AWS infrastructure.
 
 Now that we have access to our AWS account, we will create a VPC with a public subnet and internet gateway.
+
 #### 1.1 - Go to the VPC service
 
 Open the AWS Management Console and search for "VPC". Select the VPC service to start configuring your network resources.
@@ -81,12 +79,12 @@ From the VPC dashboard, click **VPCs** (or the "VPCs" link) to view existing VPC
 #### 1.3 - Click on Create VPC
 
 Click the **Create VPC** button to begin the VPC creation wizard. The wizard guides you through naming the VPC, choosing an IPv4 CIDR block, and optionally creating subnets and gateways.
-Us
-![1.3 - Click on create VPC](img/1.3-create-vpc.png)
+
+![1.3 - Click on Create VPC](img/1.3-create-vpc.png)
 
 #### 1.4 - Create a VPC with the following settings
 
-In the creation form provide the basic settings for this lab. Typical values used in the lab are:
+In the creation form, provide the basic settings for this lab. Typical values used in the lab are:
 
 - **Name tag**: Choose a name appropriate for your team
 - **IPv4 CIDR block**: Choose a /24 CIDR, and ensure this does not overlap with your partner's VPC!
@@ -94,21 +92,20 @@ In the creation form provide the basic settings for this lab. Typical values use
 - **Tenancy**: Default (only customers that have strict physical isolation requirements change this)
 - **Number of AZs**: 1 (note that typically for high availability you would choose at least 2)
 - **Number of Public Subnets**: 1 (will be used for an EC2 with public IPs)
-- **Number of Private Subnets**: 0 (for this lab we won´t be using them. However, for security reasons EC2s would typically go in private subnets.)
+- **Number of Private Subnets**: 0 (for this lab we won't be using them. However, for security reasons EC2s would typically go in private subnets.)
 - **NAT GWs**: None (since the EC2 will have a public IP, there is no need for NAT)
 
 ![1.4 - Create a VPC with the following settings](img/1.4-create-vpc-settings.png)
 
 #### 1.5 - Verify resource creation
 
-Confirm the VPC and its associated resources were created successfully. Inspect and document in your lab report the 4 resources this created. 
+Confirm the VPC and its associated resources were created successfully. Inspect and document in your lab report the 4 resources this created.
 
 ![1.5 - Verify resource creation](img/1.5-verify-resource-creation.png)
 
-
 ### 2. Launch Your EC2
 
-In this section, you will launch an EC2 instance in your public subnet and configure a web server.
+EC2 (Elastic Compute Cloud) is AWS's virtual machine service. An EC2 instance is essentially a computer running in AWS's data center that you can configure and control remotely. In this section, you will launch an EC2 instance in your public subnet and configure a web server.
 
 #### 2.1 - Go to instances in EC2 service
 
@@ -126,15 +123,17 @@ From there, click the **Launch instances** button. This begins the instance crea
 
 We will use the following configuration for the instance:
 1. **Name**: appropriate name for your team's VM
-2. **AMI**: Amazon Linux 2023 kernel-6.1 AMI ( the blueprint for creating the VM, contains info around preinstalled software, OS and other configurations)
+2. **AMI**: Amazon Linux 2023 kernel-6.1 AMI (the blueprint for creating the VM, contains info around preinstalled software, OS and other configurations)
 3. **Instance Type**: t3.micro (defines the size of the VM in terms of CPUs, RAM and Network access)
-4. **Key pair**: vockey (authorizes your labs SSH key to connect to the EC2)
+4. **Key pair**: vockey (authorizes your lab's SSH key to connect to the EC2)
 
 ![2.3 - Configure the instance image and size](img/2.3-configure-instance-image-and-size.png)
 
 #### 2.4 - Configure networking settings
 
-Select your VPC and public subnet created in Section 1. Enable **Auto-assign Public IP** so the instance receives a public IPv4 address for internet access. Select create a new security group, and add inbound rules to allow HTTP (port 80) and ICMP traffic from appropriate sources.
+Select your VPC and public subnet created in Section 1. Enable **Auto-assign Public IP** so the instance receives a public IPv4 address for internet access.
+
+A **security group** acts as a virtual firewall for your EC2 instance, controlling what traffic can reach it. By default, all inbound traffic is blocked and all outbound traffic is allowed. You must explicitly open the ports your application needs. Select create a new security group, and add inbound rules to allow HTTP (port 80) so browsers can reach your web server, and ICMP so you can ping the instance.
 
 ![2.4 - Configure networking settings](img/2.4-configure-networking-settings.png)
 
@@ -161,8 +160,6 @@ Wait for the instance to enter "Running" state. Select the instance from the Ins
 
 In the Connect dialog, select the **Session Manager** tab. Click **Connect** to open a browser-based terminal session with shell access to your instance. Session Manager requires no SSH keys and simplifies secure access.
 
-
-
 ![2.8a - Connect using Session Manager](img/2.8-connect-using-session-manager.png)
 
 After clicking Connect, a new browser tab or window opens with a terminal interface. You now have command-line access to your EC2 instance and can run commands to configure the web server.
@@ -183,98 +180,111 @@ Use the script found in `scripts/bootstrap-nginx.sh`. Copy and paste its content
 
 ![2.9a - Run the commands from bootstrap-nginx.sh to configure your nginx web server on the EC2](img/2.9-run-bootstrap-nginx-commands.png)
 
-After running the bootstrap script, nginx should be running and accessible. Check that you get a succesful message like the one seen below.
+After running the bootstrap script, NGINX should be running and accessible. Check that you get a successful message like the one seen below.
 
 ![2.9b - Successful Nginx configuration](img/2.9a-successful-nginx-configuration.png)
 
 #### 2.10 - Query localhost to check that the web server is working
 
-From the EC2 terminal, run `curl http://localhost` to verify that nginx is serving content correctly. You should see the HTML welcome page returned, confirming the web server is operational and ready for public access.
+From the EC2 terminal, run `curl http://localhost` to verify that NGINX is serving content correctly. You should see the HTML welcome page returned, confirming the web server is operational and ready for public access.
 
 ![2.10 - Query localhost to check that the web server is working](img/2.10-query-localhost-web-server.png)
 
 
 ### 3. Reach Your Web Server
 
-#### Step 3a: Access via Public IP
+Now that your web server is running, you need to verify it's accessible. We'll test two access methods: via the public internet (using the public IP) and via private networking (using VPC peering). Understanding both is important because production systems often use private networking for internal communication while exposing only specific services publicly.
 
+#### 3.1 - Access via Public IP
 
-2. **Open the web server in a browser**
+1. **Open the web server in a browser**
    - In a local browser, open `http://<your-public-ip>` (replace `<your-public-ip>` with the public IP of your EC2 instance).
    - This should show the simple NGINX welcome page created by the bootstrap script.
-   - ![Open web server in browser](img/3a.3-ping-web-server.png)
 
-3. **Verify from the instance**
-   - From your own computer, run:
-     - `curl http://<your-public-ip>` — ensures the public IP responds from the instance
-     ![Curl your web server](img/3a.2-curl-web-server.png)
-     - You can also `ping <your-public-ip>` to check basic network reachability.
-     ![Ping web server from instance](img/3a.3-ping-web-server.png)
+   ![Open web server in browser](img/3a.3-ping-web-server.png)
 
-> Note: If the browser cannot reach the site, ensure the instance's security group allows inbound HTTP and ICMP from your source address (e.g., 0.0.0.0/0 for public access in this lab).
+2. **Verify from your own computer**
+   - Run `curl http://<your-public-ip>` to ensure the public IP responds.
 
-#### Step 3b: Create a VPC Peering Connection with Partner Team
+   ![Curl your web server](img/3a.2-curl-web-server.png)
+
+   - You can also `ping <your-public-ip>` to check basic network reachability.
+
+   ![Ping web server from instance](img/3a.3-ping-web-server.png)
+
+> **Note:** If the browser cannot reach the site, ensure the instance's security group allows inbound HTTP and ICMP from your source address (e.g., 0.0.0.0/0 for public access in this lab).
+
+#### 3.2 - Access via Private Network (VPC Peering)
 
 If we use public IPs, our traffic is going through the public internet. This has a whole suite of problems:
-  - Since we are sending unencrypted traffic (HTTP communication) anyone can read it.
-  - Anyone can probe our webserver and look for vulnerabilities.
-  - Attackers can overload our web server with distributed denial of service attacks (DDoS)
+- Since we are sending unencrypted traffic (HTTP communication), anyone can read it.
+- Anyone can probe our web server and look for vulnerabilities.
+- Attackers can overload our web server with distributed denial of service attacks (DDoS).
 
-We can use VPC peering to create a private network connection that relies on AWS networking backbone to communicate EC2 instances. 
+We can use VPC peering to create a private network connection that relies on the AWS networking backbone to communicate between EC2 instances. 
 
 1. **Identify your VPC CIDR**
    - In the VPC Console, select `VPCs` and note your VPC's **IPv4 CIDR block** (you will need to share this with your partner).
-   - ![Identify VPC CIDR](img/3b.1-identify-vpc-cidr.png)
+
+   ![Identify VPC CIDR](img/3b.1-identify-vpc-cidr.png)
 
 For the next steps, one team will be the requester team, and the other the accepter:
 
 2. **Requester Team: Create the peering connection**
    - Navigate to `Peering Connections` → `Create peering connection`.
-   - Set **Name**: `lab1-peer-to-partner`.
    - **VPC (Requester)**: Select your VPC.
    - **Account**: Choose `Another account` and enter your partner's AWS Account ID.
    - **VPC (Accepter)**: Enter your partner's VPC ID.
    - Click **Create peering connection** and copy the peering connection ID for your partner.
-   - ![Create peering connection](img/3b.2-create-peering-connection)
+
+   ![Create peering connection](img/3b.2-create-peering-connection.png)
 
 3. **Accepter Team: Accept the pending peering connection**
    - Your partner will create the request; once they do, the accepter should go to `Peering Connections`, find the pending request, select it and choose **Actions → Accept request**.
-   - ![Accept peering request](img/3b.4-accept-peering.png)
+
+   ![Accept peering request](img/3b.4-accept-peering.png)
 
 4. **Identify the route table used by your EC2 instance**
    - In the VPC Console go to `Route Tables` and find the route table associated with your public subnet.
-   - ![Identify route table](img/3b.5-identify-route-table.png)
+
+   ![Identify route table](img/3b.5-identify-route-table.png)
 
 5. **Add a route to your partner's VPC** (both teams must do this)
-   - In the identified route table
-   - Add a route with:
+
+   Creating a peering connection is not enough on its own. Your VPC needs to know *where* to send packets destined for your partner's IP range. Route tables are like a GPS for network traffic—they tell AWS which path to use to reach a destination. Without this route, packets to your partner's CIDR would go nowhere.
+
+   - In the identified route table, add a route with:
      - **Destination**: Partner's VPC CIDR.
      - **Target**: The VPC peering connection that you just created (pcx-...)
    - Save changes.
    - Repeat the same on your partner's route table pointing to your VPC CIDR.
-   - ![Add route to peering connection](img/3b.6-add-route.png)
+
+   ![Add route to peering connection](img/3b.6-add-route.png)
 
 6. **Test connectivity across the peering connection**
-   - From your EC2 instance (Session Manager shell), try:
+   - From your EC2 instance (Session Manager shell), run:
      - `ping <partner-private-ip>` or `curl http://<partner-private-ip>` (use your partner's EC2 private IP)
-   you should see succesful responses indicating that the private connectivity works as intended.
-   - ![Ping public and private IPs](img/3b.7-ping-ips.png)
+   - You should see successful responses indicating that the private connectivity works as intended.
+
+   ![Ping public and private IPs](img/3b.7-ping-ips.png)
 
 ### 4. Monitor Your EC2
 
-In this section, you will monitor your EC2 instance using CloudWatch.
+In production environments, you can't manually watch your servers 24/7. CloudWatch is AWS's monitoring service that collects metrics from your resources, lets you visualize them, and can trigger automated actions when thresholds are breached. In this section, you will monitor your EC2 instance using CloudWatch.
 
-#### Step 4.1: View CPU Utilization
+#### 4.1 - View CPU Utilization
+
 A key metric to understanding the performance and utilization of our EC2 is observing CPU usage. This is typically shown as a percentage which shows how much of the processor's total capacity is actively busy executing tasks. In CloudWatch, under All Metrics, we can see that AWS populates some default metrics automatically for us, including EC2:
 
 ![CloudWatch metrics](img/4.1-cloudwatch-overview.png)
 
 Use the metrics explorer UI to find the CPU utilization of the EC2 you launched:
+
 ![EC2 CPU Utilization Metric](img/4.2-ec2-cpu-metric.png)
 
-#### Step 4.2: Create CloudWatch Alarm for High CPU Usage
-Its good that we can see CPU utilization, but what if CPU starts to rise while we are sleeping and threatens the availability of our application?
-We want to create a notification system to either notify us, or run some automatic actions like autoscaling our application. In this section we will create an alarm that detects high CPU usage to detect these potential issues.
+#### 4.2 - Create CloudWatch Alarm for High CPU Usage
+
+It's good that we can see CPU utilization, but what if CPU starts to rise while we are sleeping and threatens the availability of our application? We want to create a notification system to either notify us, or run some automatic actions like autoscaling our application. In this section we will create an alarm that detects high CPU usage.
 
 1. **Open CloudWatch Alarms and start the wizard**
    - In the AWS Console open **CloudWatch → Alarms** and click **Create alarm**.
@@ -307,8 +317,7 @@ We want to create a notification system to either notify us, or run some automat
 
    ![Created alarm showing low CPU](img/4.6-created-alarm-low-cpu.png)
 
-
-#### Step 4.3: Run a script to overload CPU usage
+#### 4.3 - Test the Alarm by Generating CPU Load
 
 Now that we have an alarm configured, let's test it by generating CPU load on the EC2 instance.
 
@@ -335,11 +344,10 @@ Now that we have an alarm configured, let's test it by generating CPU load on th
 
    ![Observe CPU alarm in alarm state](img/4.8-observe-cpu-in-alarm.png)
 
-**Troubleshooting:**
-- If the alarm never changes state, verify the metric's `Period` and evaluation settings match your expectations.
-- Check that CloudWatch has sufficient metrics (some metrics may be delayed by a short time) and that the instance is reporting metrics.
-- If notifications are not arriving, confirm the SNS topic has subscriptions and the subscription is confirmed (email subscriptions require confirmation).
-
+> **Troubleshooting:**
+> - If the alarm never changes state, verify the metric's `Period` and evaluation settings match your expectations.
+> - Check that CloudWatch has sufficient metrics (some metrics may be delayed by a short time) and that the instance is reporting metrics.
+> - If notifications are not arriving, confirm the SNS topic has subscriptions and the subscription is confirmed (email subscriptions require confirmation).
 
 ## Part 2: Infrastructure as Code
 
@@ -361,7 +369,9 @@ The VPC resource is already defined in `main.tf` as a starting point. You will e
 
 ### 2. Set Up State Bucket for Terraform
 
-Terraform needs a remote backend to store its state file. We will use an S3 bucket created via CloudFormation.
+Terraform tracks all resources it creates in a **state file**. This file maps your configuration to real AWS resources, so Terraform knows what exists and what needs to change. By default, state is stored locally, but this breaks when multiple team members work on the same infrastructure—each person would have a different view of what exists. Storing state remotely in S3 ensures everyone shares the same source of truth.
+
+We will use an S3 bucket created via CloudFormation.
 
 1. **Go to CloudFormation in the AWS Console**
    - Search for "CloudFormation" and click **Create stack** → **With new resources (standard)**.
@@ -410,6 +420,9 @@ Now you will replicate the infrastructure you created manually in Part 1 using T
    > **Note:** These credentials are temporary and expire when your lab session ends. You will need to update them each time you start a new session.
 
 2. **Initialize Terraform**
+
+   The `init` command downloads the AWS provider plugin and configures the S3 backend. This must be run before any other Terraform commands and whenever you change the backend configuration.
+
    ```bash
    cd infra
    terraform init
@@ -419,8 +432,10 @@ Now you will replicate the infrastructure you created manually in Part 1 using T
 
 3. **Modify `terraform.tfvars` file** with your project-specific values. Remember that the CIDR range should not overlap with your partner team.
 
-
 4. **Plan and apply your changes**
+
+   The `plan` command shows what Terraform will do without making changes—always review this before applying. The `apply` command executes the plan and creates real resources in AWS.
+
    An empty VPC can be deployed by:
    ```bash
    terraform plan    # Review what will be created
@@ -429,19 +444,19 @@ Now you will replicate the infrastructure you created manually in Part 1 using T
 
    ![Terraform apply output](img/6.6-terraform-apply.png)
 
-   It is now your turn to add all the infrastructure manually created in part 1.
+   It is now your turn to add all the infrastructure manually created in Part 1.
 
 ## Extra Credit
 
+### 1. Connect to Your EC2 Instance Through SSH
 
-### Extra Credit 1: Connect to your EC2 Instance through SSH
-We have connected to our EC2 instance using sessions manager. This is more secure, as we don´t need to open ports to the internet, but it relies on AWSs proprietary technology. Another way to connect to our instance is through SSH. In section 2.3 we added the vockey as a trusted key for our EC2 instance. We can download this key from AWS Academy and try to access our EC2 instance using SSH.
+We have connected to our EC2 instance using Session Manager. This is more secure, as we don't need to open ports to the internet, but it relies on AWS's proprietary technology. Another way to connect to our instance is through SSH. In Section 2.3 we added the vockey as a trusted key for our EC2 instance. We can download this key from AWS Academy and try to access our EC2 instance using SSH.
+
 ![Access vockey Key](img/5.1-access-vockey.png)
 
-### Extra Credit 2: Build a Python web app
+### 2. Build a Python Web App
 
-Right now, nginx is returning a static message when we access the web server. However, we can use a programming language like Python to return dynamic content. You can use nginx, uvicorn and FastAPI to be able to respond to HTTP requests with dynamic content generated by Python modules. You can start to learn about this configuration [here](https://fastapi.tiangolo.com/deployment/manually/#run-a-server-manually)
-
+Right now, NGINX is returning a static message when we access the web server. However, we can use a programming language like Python to return dynamic content. You can use NGINX, Uvicorn, and FastAPI to respond to HTTP requests with dynamic content generated by Python modules. You can start to learn about this configuration [here](https://fastapi.tiangolo.com/deployment/manually/#run-a-server-manually).
 
 ## Resources
 
