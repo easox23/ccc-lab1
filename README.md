@@ -21,6 +21,7 @@ This lab introduces you to fundamental AWS concepts and infrastructure-as-code p
 
 Before starting this lab, ensure you have the following installed and configured:
 
+- **AWS Academy Learner Lab access**: Accept the invitation to AWS Academy and read `Academy Learner Lab Student Guide` (pages 3-7) and watch the video `Demo - How to Access Learner Lab`
 - **GitHub Account with SSH Authentication**
 - **WSL (Windows only)**: If you're on Windows, install Windows Subsystem for Linux (WSL) and use a Linux distribution (Ubuntu recommended)
 - **Git**: Install Git and configure it with your name and email
@@ -49,10 +50,16 @@ The architecture diagram below shows the final network and instance layout used 
 ![Final Architecture](img/final-architecture.png)
 
 
-## 4. Accesing your AWS account
+## 4. Accessing Your AWS Account
 
-TODO:
-To access an AWS account (our Cloud provider for the course), we will use AWS Academy. This provides real AWS accounts, with some limitations on service and role usage to control spend.
+For this course, we use **AWS Academy Learner Lab** to provide access to real AWS accounts. These accounts have some limitations on available services and IAM roles to control costs, but include everything needed for this lab.
+
+To access your AWS environment:
+
+1. Go to **Modules** in your AWS Academy course and open the **Learner Lab**.
+2. Click **Start Lab** to initialize your AWS session (the indicator will turn green when ready).
+3. Click **AWS** to open the AWS Management Console in a new tab.
+
 
 ## Part 1: Manual Configuration
 
@@ -258,29 +265,171 @@ For the next steps, one team will be the requester team, and the other the accep
 In this section, you will monitor your EC2 instance using CloudWatch.
 
 #### Step 4.1: View CPU Utilization
+A key metric to understanding the performance and utilization of our EC2 is observing CPU usage. This is typically shown as a percentage which shows how much of the processor's total capacity is actively busy executing tasks. In CloudWatch, under All Metrics, we can see that AWS populates some default metrics automatically for us, including EC2:
 
+![CloudWatch metrics](img/4.1-cloudwatch-overview.png)
+
+Use the metrics explorer UI to find the CPU utilization of the EC2 you launched:
+![EC2 CPU Utilization Metric](img/4.2-ec2-cpu-metric.png)
 
 #### Step 4.2: Create CloudWatch Alarm for High CPU Usage
+Its good that we can see CPU utilization, but what if CPU starts to rise while we are sleeping and threatens the availability of our application?
+We want to create a notification system to either notify us, or run some automatic actions like autoscaling our application. In this section we will create an alarm that detects high CPU usage to detect these potential issues.
+
+1. **Open CloudWatch Alarms and start the wizard**
+   - In the AWS Console open **CloudWatch → Alarms** and click **Create alarm**.
+   - Choose **Select metric** → **EC2** → **Per-Instance Metrics** and pick the `CPUUtilization` metric for your instance.
+
+2. **Specify metric and threshold**
+   - For **Threshold type** choose **Static**.
+   - Set the condition **Whenever CPUUtilization is... Greater than** and enter the threshold value (e.g., `70`).
+   - Use a **Period** of `1 minute` and set the evaluation to trigger on `1` datapoint within that period (this makes the alarm fire quickly for demo/testing).
+
+   ![Create alarm with 70% CPU threshold](img/4.3-create-alarm-70-cpu.png)
+
+3. **Configure actions (notifications or automated responses)**
+   - Choose the alarm state that triggers the action (commonly **In alarm**).
+   - Select an SNS topic to send notifications, or choose **Create new topic** to make one and subscribe an email address.
+   - If you do not want notifications for this demo, you can click **Remove** to skip notification configuration.
+
+   ![Configure alarm actions](img/4.4-remove-notifications.png)
+
+4. **Add alarm name and description**
+   - Give the alarm a descriptive name such as `ec2-high-cpu` and add an optional description.
+   - Optionally add tags to help track the alarm in larger environments.
+   - Click **Next** to proceed to the review step.
+
+   ![Name the alarm](img/4.5-name-the-alarm.png)
+
+5. **Create the alarm**
+   - Review settings and click **Create alarm**. The alarm will start evaluating the metric immediately.
+   - Initially the alarm may show **Insufficient data** until enough datapoints are collected. Once metrics flow in, the alarm should show **OK** state since CPU is low.
+
+   ![Created alarm showing low CPU](img/4.6-created-alarm-low-cpu.png)
 
 
 #### Step 4.3: Run a script to overload CPU usage
 
+Now that we have an alarm configured, let's test it by generating CPU load on the EC2 instance.
 
+1. **Generate load on the EC2 to test the alarm**
+   - Connect to your instance using Session Manager.
+   - Install and run a CPU stress tool using the following commands:
+
+   ```bash
+   # Install stress-ng (example for Amazon Linux / Fedora families)
+   sudo yum install -y stress-ng || sudo dnf install -y stress-ng
+
+   # Run stress to occupy all CPUs for 10 minutes
+   stress-ng --cpu 0 --timeout 600s --metrics-brief --temp-path /tmp
+   ```
+
+   - The `--cpu 0` option uses all available CPUs. The tool will run for 10 minutes (600 seconds).
+
+   ![Generate load on EC2](img/4.7-generate-load-on-ec2.png)
+
+2. **Observe the alarm state and graph**
+   - After generating load, go back to CloudWatch and open the alarm's detail page.
+   - Observe the CPU utilization graph spike above the 70% threshold.
+   - The alarm should transition from **OK** to **In alarm** state, indicating the threshold has been breached.
+
+   ![Observe CPU alarm in alarm state](img/4.8-observe-cpu-in-alarm.png)
+
+**Troubleshooting:**
+- If the alarm never changes state, verify the metric's `Period` and evaluation settings match your expectations.
+- Check that CloudWatch has sufficient metrics (some metrics may be delayed by a short time) and that the instance is reporting metrics.
+- If notifications are not arriving, confirm the SNS topic has subscriptions and the subscription is confirmed (email subscriptions require confirmation).
 
 
 ## Part 2: Infrastructure as Code
 
-In this section, you will recreate your infrastructure using Terraform, learning infrastructure-as-code principles.
+In this section, you will recreate your infrastructure using Terraform, learning infrastructure-as-code principles. Terraform allows you to define your infrastructure in code, making it reproducible, version-controlled, and easier to manage.
 
 ### 1. Bootstrap Your Git Repository
 
+Clone this repository to your local machine. In the `/infra` folder you will find the starting point for deploying your solution in Terraform:
+
+```
+infra/
+├── main.tf        # Main resource definitions (VPC already provided)
+├── providers.tf   # Terraform and AWS provider configuration
+├── variables.tf   # Input variable definitions
+└── outputs.tf     # Output value definitions
+```
+
+The VPC resource is already defined in `main.tf` as a starting point. You will extend this to include the remaining resources (subnet, internet gateway, route table, security group, and EC2 instance).
 
 ### 2. Set Up State Bucket for Terraform
 
+Terraform needs a remote backend to store its state file. We will use an S3 bucket created via CloudFormation.
 
-### 3. Develop Your Solution Using Terraform
+1. **Go to CloudFormation in the AWS Console**
+   - Search for "CloudFormation" and click **Create stack** → **With new resources (standard)**.
+
+   ![Create CloudFormation stack](img/6.1-create-stack.png)
+
+2. **Upload the template**
+   - Select **Upload a template file** and upload the `scripts/tf-state.yaml` file from this repository.
+   - This template creates an S3 bucket named `tf-state-<account-id>-<region>` to store your Terraform state.
+
+   ![Upload CloudFormation template](img/6.2-upload-template.png)
+
+3. **Create the stack**
+   - Give the stack a name (e.g., `tf-state`).
+   - Leave all other settings as default and click through to create the stack.
+   - Wait for the stack status to show **CREATE_COMPLETE**.
+
+   ![Stack creation complete](img/6.3-leave-all-settings-default-and-see-succesful-creation.png)
+
+### 3. Configure Terraform Backend
+
+Update the `infra/providers.tf` file to reference your state bucket. Replace the bucket name with your own (using your AWS account ID):
+
+```hcl
+terraform {
+  backend "s3" {
+    bucket       = "tf-state-<your-account-id>-us-east-1"
+    key          = "lab1/terraform.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
+  }
+}
+```
+
+### 4. Develop Your Solution Using Terraform
+
+Now you will replicate the infrastructure you created manually in Part 1 using Terraform.
+
+1. **Configure AWS credentials**
+   - In AWS Academy, click on **AWS Details** to open the credentials panel.
+   - Click **Show** next to **AWS CLI** to reveal your temporary credentials.
+   - Copy the credentials and paste them into your `~/.aws/credentials` file.
+
+   ![Get AWS credentials from AWS Academy](img/6.4-configure-aws-creds.png)
+
+   > **Note:** These credentials are temporary and expire when your lab session ends. You will need to update them each time you start a new session.
+
+2. **Initialize Terraform**
+   ```bash
+   cd infra
+   terraform init
+   ```
+
+   ![Terraform init output](img/6.5-terraform-init.png)
+
+3. **Modify `terraform.tfvars` file** with your project-specific values. Remember that the CIDR range should not overlap with your partner team.
 
 
+4. **Plan and apply your changes**
+   An empty VPC can be deployed by:
+   ```bash
+   terraform plan    # Review what will be created
+   terraform apply   # Create the resources
+   ```
+
+   ![Terraform apply output](img/6.6-terraform-apply.png)
+
+   It is now your turn to add all the infrastructure manually created in part 1.
 
 ## Extra Credit
 
