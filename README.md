@@ -50,7 +50,7 @@ For this course, we use **AWS Academy Learner Lab** to provide access to real AW
 
 To access your AWS environment:
 
-1. Go to **Modules** in your AWS Academy course and open the **Learner Lab**.
+1. Go to **Modules** in your AWS Academy course and open **Launch AWS Academy Learner Lab**.
 2. Click **Start Lab** to initialize your AWS session (the indicator will turn green when ready).
 3. Click **AWS** to open the AWS Management Console in a new tab.
 
@@ -60,7 +60,7 @@ Make sure to keep an eye on remaining budget ($50), and avoid pressing the `Rese
 
 ### 1. Configuring Your VPC
 
-A Virtual Private Cloud (VPC) is your own isolated network within AWS. Think of it as your private data center in the cloud where you control the IP address ranges, subnets, and connectivity rules. Every resource you launch (like EC2 instances) must live inside a VPC, making it the foundation of your AWS infrastructure.
+A Virtual Private Cloud (VPC) is your own isolated network within AWS. Think of it as your private data center in the cloud where you control the IP address ranges, subnets, and connectivity rules.
 
 Now that we have access to our AWS account, we will create a VPC with a public subnet and internet gateway.
 
@@ -72,7 +72,7 @@ Open the AWS Management Console and search for "VPC". Select the VPC service to 
 
 #### 1.2 - In the VPC service, go to your VPCs
 
-From the VPC dashboard, click **VPCs** (or the "VPCs" link) to view existing VPCs in the account and region. This view lists VPC IDs, CIDR blocks, and tenancy settings which you'll confirm before creating a new VPC.
+From the VPC dashboard, click **VPCs** to view existing VPCs in the account and region.
 
 ![1.2 - In the VPC service, go to your VPCs](img/1.2-your-vpcs.png)
 
@@ -135,18 +135,20 @@ Select your VPC and public subnet created in Section 1. Enable **Auto-assign Pub
 
 A **security group** acts as a virtual firewall for your EC2 instance, controlling what traffic can reach it. By default, all inbound traffic is blocked and all outbound traffic is allowed. You must explicitly open the ports your application needs. Select create a new security group, and add inbound rules to allow HTTP (port 80) so browsers can reach your web server, and ICMP so you can ping the instance.
 
+**Note**: Opening up HTTP traffic to all of the internet (0.0.0.0/0) is a huge security risk. We are only doing it in this lab for convencience.
+
 ![2.4 - Configure networking settings](img/2.4-configure-networking-settings.png)
 
 #### 2.5 - Configure storage and credentials
 
 Configure the root volume size of your EC2 instance to have 20GiB of disk.
-We will also add the LabInstanceProfile to the IAM instance profile setting. This authorizes the EC2 instance to use Sessions Manager so that we can connect to it. You can read about how Sessions Manager works compared to SSH [here](https://dev.to/afiqiqmal/aws-session-manager-vs-ssh-n3f)
+We will also add the LabInstanceProfile to the IAM instance profile setting. This authorizes the EC2 instance to use Sessions Manager so that we can connect to it. You can read about how Sessions Manager works compared to SSH [here](https://dev.to/afiqiqmal/aws-session-manager-vs-ssh-n3f).
 
 ![2.5 - Configure storage and credentials](img/2.5-configure-storage-and-credentials.png)
 
 #### 2.6 - Launch the instance
 
-Review the instance launch summary. Click **Launch** to create and start the instance.
+Review the instance launch summary. Click **Launch Instance** to create and start the instance.
 
 ![2.6 - Launch the instance](img/2.6-launch-the-instance.png)
 
@@ -201,9 +203,9 @@ Now that your web server is running, you need to verify it's accessible. We'll t
    - In a local browser, open `http://<your-public-ip>` (replace `<your-public-ip>` with the public IP of your EC2 instance).
    - This should show the simple NGINX welcome page created by the bootstrap script.
 
-   ![Open web server in browser](img/3a.3-ping-web-server.png)
+   ![Open web server in browser](img/3a.1-open-web-server-in-browser.png)
 
-2. **Verify from your own computer**
+2. **Verify from your own terminal**
    - Run `curl http://<your-public-ip>` to ensure the public IP responds.
 
    ![Curl your web server](img/3a.2-curl-web-server.png)
@@ -212,7 +214,7 @@ Now that your web server is running, you need to verify it's accessible. We'll t
 
    ![Ping web server from instance](img/3a.3-ping-web-server.png)
 
-> **Note:** If the browser cannot reach the site, ensure the instance's security group allows inbound HTTP and ICMP from your source address (e.g., 0.0.0.0/0 for public access in this lab).
+> **Note:** If you do not have a working Linux terminal configured (through Mac or WSL), use the terminal provided for you in the AWS Academy Portal.
 
 #### 3.2 - Access via Private Network (VPC Peering)
 
@@ -239,6 +241,8 @@ For the next steps, one team will be the requester team, and the other the accep
 
    ![Create peering connection](img/3b.2-create-peering-connection.png)
 
+> **Note:** The image shows VPC Peering in the same account. In your case you will be peering to a different account.
+
 3. **Accepter Team: Accept the pending peering connection**
    - Your partner will create the request; once they do, the accepter should go to `Peering Connections`, find the pending request, select it and choose **Actions → Accept request**.
 
@@ -251,7 +255,7 @@ For the next steps, one team will be the requester team, and the other the accep
 
 5. **Add a route to your partner's VPC** (both teams must do this)
 
-   Creating a peering connection is not enough on its own. Your VPC needs to know *where* to send packets destined for your partner's IP range. Route tables are like a GPS for network traffic—they tell AWS which path to use to reach a destination. Without this route, packets to your partner's CIDR would go nowhere.
+   Creating a peering connection is not enough on its own. Your VPC needs to know *where* to send packets destined for your partner's IP range. Route tables tell AWS which path to use to reach a destination. Without this route, packets to your partner's CIDR would go nowhere.
 
    - In the identified route table, add a route with:
      - **Destination**: Partner's VPC CIDR.
@@ -292,21 +296,18 @@ It's good that we can see CPU utilization, but what if CPU starts to rise while 
 
 2. **Specify metric and threshold**
    - For **Threshold type** choose **Static**.
-   - Set the condition **Whenever CPUUtilization is... Greater than** and enter the threshold value (e.g., `70`).
-   - Use a **Period** of `1 minute` and set the evaluation to trigger on `1` datapoint within that period (this makes the alarm fire quickly for demo/testing).
+   - Set the condition **Whenever CPUUtilization is... Greater than** and enter the threshold value  of `70`.
+   - Use a **Period** of `1 minute`.
 
    ![Create alarm with 70% CPU threshold](img/4.3-create-alarm-70-cpu.png)
 
 3. **Configure actions (notifications or automated responses)**
-   - Choose the alarm state that triggers the action (commonly **In alarm**).
-   - Select an SNS topic to send notifications, or choose **Create new topic** to make one and subscribe an email address.
-   - If you do not want notifications for this demo, you can click **Remove** to skip notification configuration.
+   - For this lab, we will only create the alarm and watch it go into alert state. We can click **Remove** to skip notification configuration for now.
 
    ![Configure alarm actions](img/4.4-remove-notifications.png)
 
 4. **Add alarm name and description**
    - Give the alarm a descriptive name such as `ec2-high-cpu` and add an optional description.
-   - Optionally add tags to help track the alarm in larger environments.
    - Click **Next** to proceed to the review step.
 
    ![Name the alarm](img/4.5-name-the-alarm.png)
@@ -327,7 +328,7 @@ Now that we have an alarm configured, let's test it by generating CPU load on th
 
    ```bash
    # Install stress-ng (example for Amazon Linux / Fedora families)
-   sudo yum install -y stress-ng || sudo dnf install -y stress-ng
+   sudo yum install -y stress-ng
 
    # Run stress to occupy all CPUs for 10 minutes
    stress-ng --cpu 0 --timeout 600s --metrics-brief --temp-path /tmp
@@ -338,16 +339,13 @@ Now that we have an alarm configured, let's test it by generating CPU load on th
    ![Generate load on EC2](img/4.7-generate-load-on-ec2.png)
 
 2. **Observe the alarm state and graph**
-   - After generating load, go back to CloudWatch and open the alarm's detail page.
+   - Leave the Sessions Manager tab open and the load generation script running
+   - Go back to CloudWatch and open the alarm's detail page.
    - Observe the CPU utilization graph spike above the 70% threshold.
    - The alarm should transition from **OK** to **In alarm** state, indicating the threshold has been breached.
 
    ![Observe CPU alarm in alarm state](img/4.8-observe-cpu-in-alarm.png)
 
-> **Troubleshooting:**
-> - If the alarm never changes state, verify the metric's `Period` and evaluation settings match your expectations.
-> - Check that CloudWatch has sufficient metrics (some metrics may be delayed by a short time) and that the instance is reporting metrics.
-> - If notifications are not arriving, confirm the SNS topic has subscriptions and the subscription is confirmed (email subscriptions require confirmation).
 
 ## Part 2: Infrastructure as Code
 
@@ -365,13 +363,14 @@ infra/
 └── outputs.tf     # Output value definitions
 ```
 
-The VPC resource is already defined in `main.tf` as a starting point. You will extend this to include the remaining resources (subnet, internet gateway, route table, security group, and EC2 instance).
+The VPC resource is already defined in `main.tf` as a starting point. You will extend this to include the remaining resources.
+You should be able to automatically configure the Web Server on start up using Terraform, as well as create the VPC Peering Connection.
 
 ### 2. Set Up State Bucket for Terraform
 
 Terraform tracks all resources it creates in a **state file**. This file maps your configuration to real AWS resources, so Terraform knows what exists and what needs to change. By default, state is stored locally, but this breaks when multiple team members work on the same infrastructure—each person would have a different view of what exists. Storing state remotely in S3 ensures everyone shares the same source of truth.
 
-We will use an S3 bucket created via CloudFormation.
+We will use an S3 bucket created via CloudFormation, which is another IaC language.
 
 1. **Go to CloudFormation in the AWS Console**
    - Search for "CloudFormation" and click **Create stack** → **With new resources (standard)**.
@@ -436,7 +435,7 @@ Now you will replicate the infrastructure you created manually in Part 1 using T
 
    The `plan` command shows what Terraform will do without making changes—always review this before applying. The `apply` command executes the plan and creates real resources in AWS.
 
-   An empty VPC can be deployed by:
+   The bootstrap code contains an empty VPC that can be deployed by:
    ```bash
    terraform plan    # Review what will be created
    terraform apply   # Create the resources
@@ -444,7 +443,7 @@ Now you will replicate the infrastructure you created manually in Part 1 using T
 
    ![Terraform apply output](img/6.6-terraform-apply.png)
 
-   It is now your turn to add all the infrastructure manually created in Part 1.
+   It is now your turn to add all the infrastructure manually created in Part 1. You should rely on this documentation [Terraform AWS Provider Documentation](https://registry.terraform.io/providers/hashicorp/aws/latest/docs) to configure all the needed resources.
 
 ## Extra Credit
 
@@ -457,6 +456,12 @@ We have connected to our EC2 instance using Session Manager. This is more secure
 ### 2. Build a Python Web App
 
 Right now, NGINX is returning a static message when we access the web server. However, we can use a programming language like Python to return dynamic content. You can use NGINX, Uvicorn, and FastAPI to respond to HTTP requests with dynamic content generated by Python modules. You can start to learn about this configuration [here](https://fastapi.tiangolo.com/deployment/manually/#run-a-server-manually).
+
+### 3. Configure Autoscaling and Load Balancing
+
+The CloudWatch alarm we created only alerts us—it doesn't respond. In production, you'd use **Auto Scaling Groups** to automatically launch or terminate EC2 instances based on demand, and an **Application Load Balancer (ALB)** to distribute traffic across them.
+
+Explore creating a Launch Template, Auto Scaling Group, and ALB to build a scalable, fault-tolerant web application. See the [EC2 Auto Scaling documentation](https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html) and [ALB documentation](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html).
 
 ## Resources
 
@@ -474,3 +479,10 @@ You will need to create one lab report per team. At the bare minimum, it should 
 4. Screenshot of connectivity with your partner team through private IP
 5. Screenshot of CloudWatch alarm configuration
 6. Link to your GitHub repository with Terraform code
+7. Explain key concepts learned during the lab.
+8. Explain problems you ran into and how you were able to solve them.
+9. Answer to the following questions:
+   - What is the purpose of an Internet Gateway in a VPC, and why is it required for your EC2 instance to be reachable from the internet?
+   - Why did we need to add routes to the route tables after creating the VPC peering connection? What would happen if we skipped this step?
+   - Explain the difference between a public and private subnet. Why might you place an EC2 instance in a private subnet in a production environment?
+   - What are two advantages of using Infrastructure as Code (Terraform) instead of manually configuring resources through the AWS Console?
