@@ -146,6 +146,9 @@ We will also add the LabInstanceProfile to the IAM instance profile setting. Thi
 
 ![2.5 - Configure storage and credentials](img/2.5-configure-storage-and-credentials.png)
 
+To receive metrics from our EC2 instance every minute instead of every 5 minutes, and thus get more granular monitoring, make sure to enable detailed monitoring as well.
+![Enable detailed monitoring](img/2.5b-enable-detailed-monitoring.png)
+
 #### 2.6 - Launch the instance
 
 Review the instance launch summary. Click **Launch Instance** to create and start the instance.
